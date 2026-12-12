@@ -1,0 +1,65 @@
+# yoji 的界面。
+#
+# 这份是默认值。要改的话，在配置目录里放一个 view.toml（可以软链到 dotfiles），
+# 只写想改的项，保存即生效。
+
+# 整个界面。
+[ui]
+# 界面用什么语言："zh" 中文，"en" English，"auto" 跟系统（系统首选中文就是中文，别的都是英文）。
+# 改了以后窗口重新载入一次。错误提示、这些配置文件里的说明目前只有中文。
+lang = "auto"
+# 拼音跳转（列表里按 s 或 S）时，后面两个键怎么读：
+#   "full"       全拼和首字母："zh" 是「张」的开头，"zw" 是「张伟」两个字的首字母
+#   双拼方案：两个键拼出一个字的音，"xiaohe" 小鹤，"ziranma" 自然码，"microsoft" 微软，
+#   "ziguang" 紫光（华宇），"abc" 智能 ABC，"jiajia" 拼音加加
+pinyin = "full"
+
+# 几个账号的信混在一起的列表（所有收件箱、所有未读、搜索结果）里，怎么标出每封信是哪个账号的。
+# 只有一个账号时什么都不标。
+[accounts]
+# 每行最左边一道账号颜色的竖条。侧栏账号前的圆点也跟着变成竖条，当图例看。写 false 不要。
+bar = true
+# 账号名（163、gmail；同域名的几个账号用 @ 前面的部分）放哪：
+#   "right"  日期前，描边小字
+#   "front"  发件人前，实心色块
+#   "none"   不显示
+tag = "right"
+# 各账号的颜色，按邮箱地址写；没写的按添加顺序取下面还没被占的。
+# 可以写 orange（橙）teal（青）purple（紫）magenta（品红）green（绿）brown（棕），
+# 浅色和深色各有一套调好的色值；也可以写 "#1e88e5" 这样的色值，两种主题都用它。
+# 例：colors = { "me@qq.com" = "teal", "me@outlook.com" = "#d93025" }
+colors = {}
+
+# 写信和发送。
+[compose]
+# 按了发送之后等几秒才真的发出去，这几秒里按 u（或 Mod+z）能撤回来接着改。写 0 就立刻发。
+undo_send = 10
+# 正文用 Vim 的键位。写信窗口打开时在普通模式，按 i、a、o 进入插入模式打字，Esc 回到普通模式；
+# :w 存草稿，:x 或 ZZ 存草稿并关闭，:q! 丢弃这封草稿（要按两次）。y、d 的内容进系统剪贴板，
+# p 从系统剪贴板粘贴。
+vim = false
+
+# 窗口。
+[window]
+# 关掉窗口之后 yoji 还在不在。true：窗口只是收起来，yoji 留在后台接着收信、发通知、
+# 到点发定时的信；Windows 上点托盘里的图标、Mac 上点 Dock 里的图标，窗口就回来。
+# 真要退出用 F1 →「退出 yoji」（Mac 上 Cmd+Q，Windows 上托盘图标的右键菜单也行）。
+# 写 false 就是关窗口即退出。
+background = true
+
+# 新版本。
+[update]
+# yoji 开着的时候每天看一次有没有新版本（启动后过一会儿先看一次）。有的话右下角提示一句，
+# 点「看看」才下载、才装，不会自己装。写 false 就不看了，F1 →「检查更新…」照样能手动看。
+check = true
+# 去哪看：一个 latest.json 的地址。空着就用这份 yoji 编进去的地址；编的时候没给地址就不看。
+# 不管从哪下，包都要对得上编进 yoji 的签名公钥才会装。
+url = ""
+
+# 给 agent 用的命令行程序 yoji-cli。macOS 上它在 yoji.app/Contents/MacOS/yoji-cli，
+# Windows 上是发布页里单独的 yoji-cli.exe。yoji-cli --help 列出全部命令。
+[cli]
+# agent 用 yoji-cli 发信时，先在写信窗口里打开这封信，等你看过按发送（关掉窗口就留作草稿、不发）。
+# 这要 yoji 开着。写 false 就由 agent 直接发：yoji 开着时照样等上面 undo_send 的秒数，
+# 这期间在发件箱（g o）里能撤回；yoji 没开着就立刻发出去。
+confirm_send = true

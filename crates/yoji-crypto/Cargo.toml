@@ -1,0 +1,24 @@
+[package]
+name = "yoji-crypto"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64 = "0.22"
+mail-parser = { version = "=0.11.9", features = ["full_encoding"] }
+# rPGP (OpenPGP in Rust) without bzip2, so no C code is needed and the build
+# is the same on every platform.
+pgp = { version = "0.21.1", default-features = false }
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+yoji-mime = { path = "../yoji-mime" }
+
+# S/MIME uses the system's CMS, as Apple Mail does, so the user's
+# certificates and private keys stay in the keychain.
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.7.0"
+security-framework-sys = "2.17.0"

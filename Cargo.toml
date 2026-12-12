@@ -1,0 +1,12 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "app/src-tauri"]
+# The Tauri shell needs the platform WebView toolchain, so a plain `cargo build`
+# builds only the core crates.
+default-members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/0rkDdBg/yoji"
+publish = false

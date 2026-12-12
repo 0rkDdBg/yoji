@@ -1,0 +1,28 @@
+import type { Dict } from '../i18n'
+
+export default {
+  '连接中…': 'Connecting…',
+  '同步中…': 'Syncing…',
+  离线: 'Offline',
+  登录被拒: 'Login refused',
+  没有登录: 'Not signed in',
+  '所有账号的收件箱（g i）': 'Every account’s inbox (g i)',
+  '所有收件箱里没读的信（g u）': 'Unread mail in every inbox (g u)',
+  '所有账号的已发送（在合并视图里按 g s）': 'Every account’s sent mail (g s in a combined view)',
+  写一封新邮件: 'Write a new message',
+  写信: 'Compose',
+  '打开 {0} 的收件箱': 'Open the inbox of {0}',
+  '{0} 的设置': 'Settings of {0}',
+  '账号设置、授权码、删除账号': 'Account settings, app password, removing the account',
+  重新输入授权码: 'Enter the app password again',
+  重新登录: 'Sign in again',
+  '在收件箱里待过、后来被服务器挪到这里的未读邮件': 'Unread mail that was in the inbox before the server moved it here',
+  '等着发的和没发出去的邮件（g o）': 'Mail waiting to be sent, or that failed to send (g o)',
+  发件箱: 'Outbox',
+  '全部命令，可以搜': 'Every command, searchable',
+  命令: 'Commands',
+  键位一览: 'All keys',
+  键位: 'Keys',
+  设置: 'Settings',
+  '设置、账号、同步、更新……': 'Settings, accounts, sync, updates…',
+} satisfies Dict

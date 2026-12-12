@@ -1,0 +1,106 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  YOJI_UPDATE_URL: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
+  YOJI_UPDATE_PUBKEY: ${{ vars.YOJI_UPDATE_PUBKEY }}
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            platform: darwin-aarch64
+          - os: windows-latest
+            platform: windows-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the tag against the app version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' app/src-tauri/tauri.conf.json)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/ui/package-lock.json
+      - run: npm ci
+        working-directory: app/ui
+      - run: npx vite build
+        working-directory: app/ui
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p yoji-app -p yoji-cli --features yoji-app/custom-protocol
+      - uses: taiki-e/install-action@v2
+        if: runner.os == 'macOS'
+        with:
+          tool: cargo-about
+      - name: Write the third-party notices
+        if: runner.os == 'macOS'
+        run: sh scripts/licenses.sh
+      - name: Bundle the app
+        if: runner.os == 'macOS'
+        run: |
+          sh scripts/mac-bundle.sh release
+          tar -C target -czf yoji-${{ matrix.platform }}.tar.gz yoji.app THIRD-PARTY-LICENSES.txt
+      - name: Pack the executable
+        if: runner.os == 'Windows'
+        shell: bash
+        run: tar -C target/release -czf yoji-${{ matrix.platform }}.tar.gz yoji.exe yoji-cli.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}
+          path: yoji-${{ matrix.platform }}.tar.gz
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v8
+        with:
+          path: built
+      - name: Unpack
+        run: |
+          for p in darwin-aarch64 windows-x86_64; do
+            mkdir -p "unpacked/$p"
+            tar -C "unpacked/$p" -xzf "built/$p/yoji-$p.tar.gz"
+          done
+          mkdir dist
+          (cd unpacked/darwin-aarch64 && zip -qry ../../dist/yoji-macos-arm64.zip yoji.app)
+          cp unpacked/windows-x86_64/yoji.exe dist/yoji-windows-x64.exe
+          cp unpacked/windows-x86_64/yoji-cli.exe dist/yoji-cli-windows-x64.exe
+          cp unpacked/darwin-aarch64/THIRD-PARTY-LICENSES.txt dist/
+      - name: Sign for the updater
+        if: env.YOJI_UPDATE_PUBKEY != ''
+        env:
+          UPDATE_KEY: ${{ secrets.YOJI_UPDATE_KEY }}
+        run: |
+          version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' app/src-tauri/tauri.conf.json)
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          cargo build --release -p yoji-update --bin yoji-release
+          key="$RUNNER_TEMP/update.key"
+          printf '%s\n' "$UPDATE_KEY" > "$key"
+          target/release/yoji-release add --key "$key" --out dist --version "$version" --url "$base" \
+            darwin-aarch64 unpacked/darwin-aarch64/yoji.app
+          target/release/yoji-release add --key "$key" --out dist --version "$version" --url "$base" \
+            windows-x86_64 unpacked/windows-x86_64/yoji.exe
+          rm "$key"
+          target/release/yoji-release check dist "$YOJI_UPDATE_PUBKEY"
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*
+          generate_release_notes: true

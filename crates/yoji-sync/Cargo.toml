@@ -1,0 +1,26 @@
+[package]
+name = "yoji-sync"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1.53.3", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+yoji-compose = { path = "../yoji-compose" }
+yoji-crypto = { path = "../yoji-crypto" }
+yoji-imap = { path = "../yoji-imap" }
+yoji-mime = { path = "../yoji-mime" }
+yoji-render = { path = "../yoji-render" }
+yoji-search = { path = "../yoji-search" }
+yoji-smtp = { path = "../yoji-smtp" }
+yoji-store = { path = "../yoji-store" }
+
+[dev-dependencies]
+fakeimap = { path = "../fakeimap" }
+rpassword = "7.5.4"
+tempfile = "3"

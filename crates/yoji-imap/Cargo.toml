@@ -1,0 +1,18 @@
+[package]
+name = "yoji-imap"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+encoding_rs = "0.8.42"
+thiserror = "2"
+tokio = { version = "1.53.3", features = ["net", "io-util", "time", "macros"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "logging", "tls12"] }
+webpki-roots = "1.0.9"
+
+[dev-dependencies]
+fakeimap = { path = "../fakeimap" }
+tokio = { version = "1.53.3", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }

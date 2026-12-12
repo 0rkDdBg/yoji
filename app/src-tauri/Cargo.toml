@@ -1,0 +1,71 @@
+[package]
+name = "yoji-app"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "yoji"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+arboard = { version = "3", default-features = false }
+base64 = "0.22"
+# Drag attachments out of the window as files.
+drag = "2.1.1"
+getrandom = "0.3"
+roxmltree = "0.21"
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "=2.8.3"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tokio = { version = "1.53.3", features = ["rt-multi-thread", "sync", "time", "net", "macros"] }
+toml = "1.1.8"
+url = "2"
+yoji-compose = { path = "../../crates/yoji-compose" }
+yoji-fetch = { path = "../../crates/yoji-fetch" }
+yoji-imap = { path = "../../crates/yoji-imap" }
+yoji-crypto = { path = "../../crates/yoji-crypto" }
+yoji-ctl = { path = "../../crates/yoji-ctl" }
+yoji-dav = { path = "../../crates/yoji-dav" }
+yoji-mime = { path = "../../crates/yoji-mime" }
+yoji-render = { path = "../../crates/yoji-render" }
+yoji-search = { path = "../../crates/yoji-search" }
+yoji-smtp = { path = "../../crates/yoji-smtp" }
+yoji-store = { path = "../../crates/yoji-store" }
+yoji-sync = { path = "../../crates/yoji-sync" }
+yoji-update = { path = "../../crates/yoji-update" }
+
+[target.'cfg(windows)'.dependencies]
+# New-mail notifications as toasts (src/notify/win.rs).
+windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications", "Win32_System_Com"] }
+windows-registry = "0.6"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Open links in the browser from yoji itself, not through `open` (src/web.rs).
+block2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSRunningApplication", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSError", "NSObject", "NSString", "NSURL"] }
+# New-mail notifications in Notification Center (src/notify/macos.rs).
+objc2 = "0.6"
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "bitflags", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSound", "UNNotificationTrigger", "UNUserNotificationCenter"] }
+
+[features]
+# Serve the bundled frontend instead of the dev server. tauri-cli enables this
+# for release builds. A plain `cargo build` must enable it explicitly.
+custom-protocol = ["tauri/custom-protocol"]
+# Remote control for end-to-end tests (src/e2e.rs). Never enable it in a build
+# for real use, since any local process could drive the app through it.
+e2e = []
+
+[dev-dependencies]
+tempfile = "3"

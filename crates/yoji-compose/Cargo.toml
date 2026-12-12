@@ -1,0 +1,17 @@
+[package]
+name = "yoji-compose"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Writing mail: MIME messages, addresses, replies and forwards"
+
+[dependencies]
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+mail-parser = { version = "=0.11.9", features = ["full_encoding"] }
+yoji-mime = { path = "../yoji-mime" }

@@ -1,0 +1,23 @@
+[package]
+name = "yoji-dav"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Address books and calendars on CardDAV and CalDAV servers, and vCard files"
+
+[dependencies]
+getrandom = "0.3"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
+roxmltree = "0.21"
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "logging", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+url = "2"
+webpki-roots = "1.0.9"
+yoji-mime = { path = "../yoji-mime" }
+yoji-store = { path = "../yoji-store" }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1.53.3", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }

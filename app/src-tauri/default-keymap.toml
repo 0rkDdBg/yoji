@@ -1,0 +1,202 @@
+# yoji 的键位。
+#
+# 这份是默认值。要改的话，在配置目录里放一个 keymap.toml（可以软链到 dotfiles），
+# 只写想改的那几行：同名的键会覆盖这里，写成 "" 表示取消这个键。保存即生效。
+#
+# 写法：
+#   - 按键序列用空格隔开："g g" 是先按 g 再按 g，"Space m" 是先按空格再按 m。
+#   - 大写字母就是 Shift + 那个字母："G"。符号照打："]"、"*"、"/"。
+#   - 修饰键：Mod+k（Windows 上是 Ctrl，Mac 上是 Cmd）、Ctrl+、Alt+、Shift+Tab。
+#   - 特殊键：Enter Escape Tab Space Backspace Delete Up Down Left Right PageUp PageDown Home End F1…F12。
+#   - 列表和阅读里可以加数字前缀，比如 5j。
+#
+# [global] 在所有模式下都生效，模式里的同名键优先。
+# 按下一个序列的开头（比如 Space 或 g）稍等一下，会弹出能接着按的键。
+# 所有命令都能在命令面板（F1）里搜到。
+
+[global]
+"F1" = "palette.open"
+"Mod+k" = "palette.open"
+"Mod+," = "app.settings"
+"u" = "action.undo"
+"Mod+z" = "action.undo"
+"H" = "folder.prev"
+"L" = "folder.next"
+"g i" = "folder.inbox"
+"g I" = "folder.account_inbox"
+"g u" = "folder.unread"
+"g s" = "folder.sent"
+"g S" = "folder.account_sent"
+"g d" = "folder.drafts"
+"g t" = "folder.trash"
+"g j" = "folder.junk"
+"g f" = "folder.pick"
+"Space r" = "sync.now"
+"/" = "search.open"
+"Mod+f" = "search.open"
+"?" = "help.keys"
+"g o" = "outbox.open"
+"g c" = "contacts.open"
+
+[list]
+# 旁边预览的邮件正文放大 / 缩小 / 还原。
+"Mod+=" = "reader.zoom_in"
+"Mod+-" = "reader.zoom_out"
+"Mod+0" = "reader.zoom_reset"
+"j" = "list.next"
+"Down" = "list.next"
+"k" = "list.prev"
+"Up" = "list.prev"
+"g g" = "list.first"
+"Home" = "list.first"
+"G" = "list.last"
+"End" = "list.last"
+"Mod+d" = "list.page_down"
+"PageDown" = "list.page_down"
+"Mod+u" = "list.page_up"
+"PageUp" = "list.page_up"
+"] u" = "list.next_unread"
+"[ u" = "list.prev_unread"
+"Enter" = "message.open"
+"l" = "message.open"
+# h 到左边的文件夹栏，在那里 j / k 换文件夹（右边跟着换），l 回到列表。
+"h" = "sidebar.focus"
+"Left" = "sidebar.focus"
+"Tab" = "reader.toggle_preview"
+# 拼音跳转：按 s 再按两个键（拼音开头、首字母或两个字母；view.toml 里可以改成双拼），屏幕上有它的邮件会标上字母，按字母跳过去。
+"s" = "jump.forward"
+"S" = "jump.backward"
+# o：给速览里这一屏的链接标上字母，按字母用浏览器打开（Esc 取消）。阅读里也一样。
+"o" = "link.hints"
+# 空格 i：加载远程图片。F1 →「设置图片代理」设了代理的话，看信时自动经代理加载，不用按。
+"Space i" = "images.load"
+# 多选：v 勾上 / 取消这一封，V 进可视模式拉一段（见下面 [visual]），Mod+a 全选，Esc 取消。
+# 勾了邮件时，删除、归档、标记、移动都对勾上的那些，做完勾选就清掉。
+"v" = "select.toggle"
+"V" = "visual.start"
+"Mod+a" = "select.all"
+"Escape" = "select.clear"
+"d" = "message.delete"
+"*" = "message.toggle_flag"
+"!" = "message.junk"
+"Space m" = "message.move"
+# m：标记和移动。m m 已读 ⇄ 未读；其余的字母和 g 一样指文件夹：g i 去收件箱，m i 把信移到收件箱。
+"m m" = "message.toggle_read"
+"m r" = "message.mark_read"
+"m u" = "message.mark_unread"
+"m i" = "message.to_inbox"
+"m t" = "message.delete"
+"m j" = "message.to_junk"
+"m a" = "message.archive"
+"m f" = "message.move"
+# y：复制。y y 复制成文字（信头、正文、附件名），y s 复制源码（原始的 .eml），
+# y l 复制邮件链接（yoji://，在别处点开回到这封）。
+"y y" = "message.copy_text"
+"y s" = "message.copy_source"
+"y l" = "message.copy_link"
+"Mod+p" = "message.print"
+# 写信：c 新邮件，r 回复，R 回复全部，f 转发。在草稿箱里回车接着写草稿。
+"c" = "compose.new"
+"r" = "compose.reply"
+"R" = "compose.reply_all"
+"f" = "compose.forward"
+"Space a" = "attachment.pick"
+"Space p" = "attachment.preview"
+"Space s" = "list.sort"
+"Space w" = "message.open_window"
+
+[reader]
+"q" = "reader.close"
+"Escape" = "reader.close"
+"h" = "reader.close"
+"j" = "reader.scroll_down"
+"Down" = "reader.scroll_down"
+"k" = "reader.scroll_up"
+"Up" = "reader.scroll_up"
+"Mod+d" = "reader.page_down"
+"PageDown" = "reader.page_down"
+"Mod+u" = "reader.page_up"
+"PageUp" = "reader.page_up"
+"g g" = "reader.top"
+"G" = "reader.bottom"
+"J" = "reader.next_message"
+"K" = "reader.prev_message"
+# 打开的邮件有来回的往来时，上面列出整个会话：n / p 看会话里的下一封 / 上一封。
+"n" = "thread.next"
+"p" = "thread.prev"
+"d" = "message.delete"
+"*" = "message.toggle_flag"
+"!" = "message.junk"
+"Space m" = "message.move"
+# m：标记和移动。m m 已读 ⇄ 未读；其余的字母和 g 一样指文件夹：g i 去收件箱，m i 把信移到收件箱。
+"m m" = "message.toggle_read"
+"m r" = "message.mark_read"
+"m u" = "message.mark_unread"
+"m i" = "message.to_inbox"
+"m t" = "message.delete"
+"m j" = "message.to_junk"
+"m a" = "message.archive"
+"m f" = "message.move"
+"y y" = "message.copy_text"
+"y s" = "message.copy_source"
+"y l" = "message.copy_link"
+"Mod+p" = "message.print"
+"t" = "reader.toggle_text"
+"o" = "link.hints"
+"Space i" = "images.load"
+# 回信末尾引用的旧邮件默认折起来，T 展开 / 收起。
+"T" = "reader.toggle_quotes"
+# 在这封邮件里找字（列表里 Mod+f 是搜索所有邮件）。回车下一处，Shift+回车上一处。
+"Mod+f" = "reader.find"
+"Mod+=" = "reader.zoom_in"
+"Mod+-" = "reader.zoom_out"
+"Mod+0" = "reader.zoom_reset"
+"c" = "compose.new"
+"r" = "compose.reply"
+"R" = "compose.reply_all"
+"f" = "compose.forward"
+"Space a" = "attachment.pick"
+"Space p" = "attachment.preview"
+"Space w" = "message.open_window"
+
+# 写信时只认带 Mod/Alt 的组合键和 Esc，打字不会误触。
+# Mod+b/i/u 加粗/斜体/下划线等是编辑器自带的；敲 **粗体**、- 、> 、# 会自动变格式。
+# 可视模式（列表里按 V）：列表的键照样能用，光标移到哪，从起点到光标的邮件都选上。
+# 删除、归档、标记这些做完就退出；V / v 结束（选中的留着，可以再拉下一段）；Esc 撤掉这一段。
+[visual]
+"Escape" = "visual.cancel"
+"V" = "visual.end"
+"v" = "visual.end"
+"o" = "visual.swap"
+
+[folders]
+"j" = "folder.next"
+"Down" = "folder.next"
+"k" = "folder.prev"
+"Up" = "folder.prev"
+"g g" = "folder.first"
+"Home" = "folder.first"
+"G" = "folder.last"
+"End" = "folder.last"
+"l" = "sidebar.leave"
+"Right" = "sidebar.leave"
+"Enter" = "sidebar.leave"
+"Escape" = "sidebar.leave"
+"c" = "compose.new"
+
+[compose]
+"Mod+Enter" = "compose.send"
+"Mod+Shift+Enter" = "compose.send_later"
+"Mod+Shift+m" = "compose.template"
+"Escape" = "compose.close"
+"Mod+s" = "compose.save"
+"Mod+Shift+a" = "compose.attach"
+"Mod+Shift+t" = "compose.toggle_plain"
+"Mod+Shift+q" = "compose.toggle_quote"
+"Mod+Shift+c" = "compose.toggle_cc"
+"Mod+Shift+f" = "compose.from"
+"Mod+k" = "compose.link"
+"Mod+Shift+Backspace" = "compose.discard"
+# 留给编辑器：撤销、查找。
+"Mod+z" = ""
+"Mod+f" = ""

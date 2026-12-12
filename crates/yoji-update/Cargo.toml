@@ -1,0 +1,32 @@
+[package]
+name = "yoji-update"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Finding, fetching and putting in place a newer yoji, signed with minisign; and the tool that signs releases"
+
+[[bin]]
+name = "yoji-release"
+path = "src/bin/yoji-release.rs"
+
+[dependencies]
+base64 = "0.22"
+blake2 = "0.10"
+ed25519-dalek = "2"
+flate2 = "1"
+getrandom = "0.3"
+minisign-verify = "0.2"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "logging", "std", "tls12"] }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tar = "0.4"
+url = "2"
+webpki-roots = "1.0.9"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1.53.3", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }
