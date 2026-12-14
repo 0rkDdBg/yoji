@@ -211,6 +211,25 @@ async fn syncs_remote_mail_flags_and_deletions() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn over_quota_op_fails_without_blocking_queue() {
+    let mut w = world(3, "secret").await;
+    w.idle().await;
+    let (inbox, trash) = (w.mailbox(Role::Inbox), w.mailbox(Role::Trash));
+    let rows = w.store(|s| s.list(inbox, 0, 10).unwrap());
+    let unread = rows.iter().find(|r| !r.flags.contains(Flags::SEEN)).unwrap().clone();
+    w.server.fail_next("UID COPY", "NO [OVERQUOTA] quota exceeded");
+    w.store(|s| s.enqueue("copy", OpKind::Copy { dest: trash }, &[rows[0].location_id]).unwrap());
+    w.store(|s| {
+        s.enqueue("read", OpKind::Flags { add: Flags::SEEN, remove: Flags::NONE }, &[unread.location_id]).unwrap()
+    });
+    w.send(Command::OpsQueued);
+    w.wait("copy refused", |e| matches!(e, Event::OpFailed { label, .. } if label == "copy")).await;
+    let seen = |w: &World| w.server.messages("INBOX").iter().filter(|m| m.1.contains(&"\\Seen".to_owned())).count();
+    until("the later op", || seen(&w) == 2).await;
+    assert!(w.server.messages(coremail::TRASH).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn ops_and_undo_avoid_bare_expunge() {
     let mut w = world(4, "secret").await;
     w.idle().await;
@@ -288,6 +307,24 @@ async fn refused_batch_split_without_loss() {
         0,
         "no reconnect since the log was cleared"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn unselectable_folder_waits_for_interval() {
+    let mut w = world_with(Personality::dovecot(), 3, "secret", timing()).await;
+    w.idle().await;
+    w.server.create_mailbox("Locked", None);
+    for _ in 0..20 {
+        w.server.fail_next("\"Locked\"", "NO [NOPERM] no read right");
+    }
+    // A new connection lists the folder and checks every mailbox.
+    w.server.clear_log();
+    w.server.disconnect_all();
+    w.send(Command::SyncNow);
+    w.wait("offline", |e| matches!(e, Event::State { state: SyncState::Offline { .. }, .. })).await;
+    w.idle().await;
+    let tries = w.server.log().iter().filter(|l| l.starts_with("SELECT") && l.contains("Locked")).count();
+    assert_eq!(tries, 1, "{:?}", w.server.log());
 }
 
 #[tokio::test(flavor = "multi_thread")]

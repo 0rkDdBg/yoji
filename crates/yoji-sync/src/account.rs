@@ -350,6 +350,12 @@ enum Scope {
     Full,
 }
 
+/// How many times an operation is tried when the server keeps asking to try
+/// again later. With the default backoff this is about an hour. The queue
+/// runs in order, so an operation retried forever would hold back every
+/// later one.
+const LATER_ATTEMPTS: u32 = 20;
+
 /// Why an operation failed, and whether the failure is final.
 enum OpError {
     /// The connection is lost. Retry after reconnecting.
@@ -363,7 +369,7 @@ impl From<yoji_imap::Error> for OpError {
     fn from(e: yoji_imap::Error) -> OpError {
         if e.is_connection_lost() {
             OpError::Fatal(Failure::Imap(e))
-        } else if e.is_transient() {
+        } else if e.is_transient() && !e.is_over_limit() {
             OpError::Later(e.to_string())
         } else {
             OpError::Refused(e.to_string())
@@ -424,10 +430,8 @@ impl Ctx {
                 match self.sync_mailbox(mailbox, scope).await {
                     Ok(()) => {}
                     // The server refused something for this mailbox. The
-                    // others can still be synced. Retry it next time.
-                    Err(Failure::Imap(e)) if !e.is_connection_lost() => {
-                        self.db(|s| s.stamp_pass(mailbox, Pass::NewCheck, now()))?;
-                    }
+                    // others can still be synced. Retry it at its interval.
+                    Err(Failure::Imap(e)) if !e.is_connection_lost() => self.defer(mailbox)?,
                     Err(f) => return Err(f),
                 }
                 busy = true;
@@ -713,6 +717,20 @@ impl Ctx {
         Ok(Some(sel))
     }
 
+    /// Records a mailbox that could not be synced as if every pass had run,
+    /// so that it is retried at its normal interval. Otherwise its overdue
+    /// full sweep keeps it due, and the loop selects it again at once,
+    /// forever, for a folder that is listed but cannot be selected.
+    fn defer(&self, mailbox: MailboxId) -> Result<(), Failure> {
+        let at = now();
+        self.db(|s| {
+            for pass in [Pass::NewCheck, Pass::FlagSweep, Pass::FullSweep] {
+                s.stamp_pass(mailbox, pass, at)?;
+            }
+            Ok(())
+        })
+    }
+
     /// Returns the mailbox's UIDVALIDITY, selecting it first if needed.
     async fn ensure_selected(&mut self, mailbox: MailboxId) -> Result<Option<u32>, Failure> {
         if let Some((m, v)) = self.selected
@@ -727,7 +745,7 @@ impl Ctx {
         let full = scope == Scope::Full;
         let listed_at = now();
         let Some(sel) = self.select(mailbox).await? else {
-            self.db(|s| s.stamp_pass(mailbox, Pass::NewCheck, listed_at))?;
+            self.defer(mailbox)?;
             return Ok(());
         };
         let uv = sel.uidvalidity.unwrap_or_default();
@@ -1354,7 +1372,12 @@ impl Ctx {
                 self.db(|s| s.finish_op(op.id, &outcome))?;
                 continue;
             }
-            match self.execute(&op).await {
+            let result = match self.execute(&op).await {
+                // `attempts` was read before this run started.
+                Err(OpError::Later(error)) if op.attempts + 1 >= LATER_ATTEMPTS => Err(OpError::Refused(error)),
+                result => result,
+            };
+            match result {
                 Ok(outcome) => {
                     self.db(|s| s.finish_op(op.id, &outcome))?;
                     self.emit(Event::Changed { account: self.account, mailbox: op.mailbox_id });

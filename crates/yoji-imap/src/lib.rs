@@ -68,6 +68,20 @@ impl Error {
             Error::No { .. } | Error::Bad { .. } => false,
         }
     }
+
+    /// Returns whether the server refused because a limit or quota would be
+    /// exceeded (RFC 5530 LIMIT and OVERQUOTA). Repeating the same command
+    /// fails the same way until the user changes something, such as freeing
+    /// space.
+    pub fn is_over_limit(&self) -> bool {
+        match self {
+            Error::No { code: Some(Code::Other(c)), .. } => {
+                let c = c.to_ascii_uppercase();
+                c.starts_with("LIMIT") || c.starts_with("OVERQUOTA")
+            }
+            _ => false,
+        }
+    }
 }
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;

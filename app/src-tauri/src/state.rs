@@ -53,6 +53,8 @@ pub struct App {
     pub contacts: Mutex<Option<(std::time::Instant, Vec<yoji_store::Contact>)>>,
     /// Wakes the sender of queued and scheduled mail when a message is added.
     pub schedule: tokio::sync::Notify,
+    /// When `start_all` started the accounts (Unix seconds), or 0 before.
+    pub accounts_started: std::sync::atomic::AtomicI64,
     /// Results of the last server-side search.
     pub server_found: Mutex<Option<ServerFound>>,
     handle: tauri::AppHandle,
@@ -169,6 +171,7 @@ impl App {
             smtp: Mutex::default(),
             contacts: Mutex::default(),
             schedule: tokio::sync::Notify::new(),
+            accounts_started: std::sync::atomic::AtomicI64::new(0),
             server_found: Mutex::default(),
             handle: app.clone(),
             cancel_sign_in: tokio::sync::Notify::new(),
@@ -392,6 +395,9 @@ impl App {
                 }
             }
         }
+        // Mail that came due while yoji was closed can go out now.
+        self.accounts_started.store(yoji_store::now(), std::sync::atomic::Ordering::Relaxed);
+        self.schedule.notify_one();
         Ok(())
     }
 }

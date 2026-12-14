@@ -84,6 +84,17 @@ pub fn platform() -> String {
     format!("{os}-{}", std::env::consts::ARCH)
 }
 
+/// Returns the file name of the update archive for a version and platform,
+/// which is also the name its signature's trusted comment carries.
+pub fn archive_name(version: &str, platform: &str) -> String {
+    format!("yoji-{version}-{platform}.tar.gz")
+}
+
+/// Returns the `file:` field of a signature's trusted comment.
+pub fn signed_file(trusted_comment: &str) -> Option<&str> {
+    trusted_comment.split('\t').find_map(|field| field.strip_prefix("file:"))
+}
+
 /// Parses a version, accepting a leading `v` (`v0.2.0` gives `0.2.0`).
 pub fn version(text: &str) -> Result<Version, Error> {
     let t = text.trim();
@@ -179,7 +190,13 @@ pub async fn fetch(
         }
         progress(data.len() as u64, total);
     }
-    minisign::verify(public_key, &data, &update.asset.signature)?;
+    let comment = minisign::verify(public_key, &data, &update.asset.signature)?;
+    // The manifest is not signed, so its version proves nothing. The signed
+    // file name does: it stops an older signed archive, or another
+    // platform's, from being installed as this version.
+    if signed_file(&comment) != Some(archive_name(&update.version, &platform()).as_str()) {
+        return Err(Error::Bad(format!("下载的更新包不是 {} 版的，没有装", update.version)));
+    }
     Ok(data)
 }
 

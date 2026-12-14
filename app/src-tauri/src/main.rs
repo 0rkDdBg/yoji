@@ -199,6 +199,7 @@ fn main() {
                 }
             };
             app.manage(lock);
+            attachments::clear_opened(&data_dir);
             if let Err(e) = secrets::init() {
                 eprintln!("credential store: {e}");
             }

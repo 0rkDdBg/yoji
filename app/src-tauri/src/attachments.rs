@@ -240,6 +240,33 @@ pub fn serve(app: &App, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
         .unwrap_or_default()
 }
 
+/// Moves the copies that earlier runs opened or dragged out out of the way,
+/// then deletes them in the background. They can be decrypted copies of
+/// encrypted mail, and nothing else removes them. Called at startup, while
+/// yoji holds the instance lock, so no other process is using them.
+pub fn clear_opened(data_dir: &Path) {
+    move_opened(data_dir);
+    let data_dir = data_dir.to_owned();
+    std::thread::spawn(move || remove_old_opened(&data_dir));
+}
+
+/// Name prefix of the folders [`clear_opened`] moved aside.
+const OLD_OPENED: &str = "opened-old-";
+
+fn move_opened(data_dir: &Path) {
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let _ = std::fs::rename(data_dir.join("opened"), data_dir.join(format!("{OLD_OPENED}{stamp}")));
+}
+
+fn remove_old_opened(data_dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(data_dir) else { return };
+    for entry in entries.flatten() {
+        if entry.file_name().to_string_lossy().starts_with(OLD_OPENED) {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
 /// Writes a copy of the attachment into yoji's data folder, from which it is
 /// opened or dragged out.
 pub fn copy_out(app: &App, message: MessageId, index: usize, f: &File) -> R<PathBuf> {
@@ -294,6 +321,20 @@ pub async fn drag_attachment(handle: AppHandle, window: tauri::Window, message: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clears_opened_copies() {
+        let dir = tempfile::tempdir().unwrap();
+        let copy = dir.path().join("opened").join("7-0");
+        std::fs::create_dir_all(&copy).unwrap();
+        std::fs::write(copy.join("contract.pdf"), b"%PDF").unwrap();
+        std::fs::write(dir.path().join("store.db"), b"").unwrap();
+        move_opened(dir.path());
+        assert!(!dir.path().join("opened").exists());
+        remove_old_opened(dir.path());
+        let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left, ["store.db"]);
+    }
 
     #[test]
     fn free_name_skips_taken_names() {

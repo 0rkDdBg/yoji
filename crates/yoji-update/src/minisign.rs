@@ -100,10 +100,11 @@ fn unwrap(text: &str) -> Option<String> {
     decoded.trim_start().starts_with("untrusted comment:").then_some(decoded)
 }
 
-/// Verifies that `signature` over `data` was made with `public_key`. The key
-/// may be the file, its base64 line, or the base64 of the file. The
-/// signature may be the file or its base64.
-pub fn verify(public_key: &str, data: &[u8], signature: &str) -> Result<(), Error> {
+/// Verifies that `signature` over `data` was made with `public_key`, and
+/// returns the signature's trusted comment. The key may be the file, its
+/// base64 line, or the base64 of the file. The signature may be the file or
+/// its base64.
+pub fn verify(public_key: &str, data: &[u8], signature: &str) -> Result<String, Error> {
     let bad_key = |e: minisign_verify::Error| Error::Bad(format!("这份 yoji 里的更新公钥坏了：{e}"));
     let key = match unwrap(public_key) {
         Some(text) => minisign_verify::PublicKey::decode(&text).map_err(bad_key)?,
@@ -111,7 +112,8 @@ pub fn verify(public_key: &str, data: &[u8], signature: &str) -> Result<(), Erro
     };
     let text = unwrap(signature).ok_or(Error::Signature)?;
     let signature = minisign_verify::Signature::decode(&text).map_err(|_| Error::Signature)?;
-    key.verify(data, &signature, false).map_err(|_| Error::Signature)
+    key.verify(data, &signature, false).map_err(|_| Error::Signature)?;
+    Ok(signature.trusted_comment().to_owned())
 }
 
 #[cfg(test)]

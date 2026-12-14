@@ -82,17 +82,17 @@ pub struct SecurityNote {
 /// Returns the reader's security note and stores the keys a message
 /// provides: the certificate attached to a good S/MIME signature and an
 /// Autocrypt header's key. Keys are stored only for mail from the sender's
-/// own address, and only when nothing suggests it is not from them.
+/// own address, and only when the receiving server verified it (see
+/// [`may_learn`]).
 pub(crate) fn note(
     app: &App,
     detail: &MessageDetail,
     raw: &[u8],
     opened: Option<yoji_crypto::Opened>,
-    unverified: bool,
 ) -> Option<SecurityNote> {
     let from = detail.from_addr.as_deref().unwrap_or_default().trim().to_lowercase();
-    let file = detail.message_id < 0;
-    if !file && !unverified && !from.is_empty() {
+    let learn = may_learn(raw, &from, detail.message_id < 0);
+    if learn {
         learn_autocrypt(app, raw, &from);
     }
     let opened = opened?;
@@ -102,8 +102,7 @@ pub(crate) fn note(
         matches!(s.state, SignState::Good | SignState::Untrusted) && !from.is_empty() && !s.addrs.contains(&from)
     });
     if let (Some(der), Some(s)) = (opened.cert.as_deref(), signature)
-        && !file
-        && !unverified
+        && learn
         && matches!(s.state, SignState::Good | SignState::Untrusted)
         && s.addrs.contains(&from)
         && let Some(info) = smime::cert_info(der)
@@ -124,6 +123,17 @@ pub(crate) fn note(
         });
     }
     Some(SecurityNote { security, other_signer })
+}
+
+/// Returns whether keys may be learned from a message with the header block
+/// `head` from `from`. The receiving server must have verified that the
+/// message comes from the domain of its From address. Anyone can write a
+/// From header, and a List-Id header proves nothing either, so mailing-list
+/// mail that fails the checks teaches no keys. An .eml file opened from disk
+/// teaches none, because its check results can claim anything.
+fn may_learn(head: &[u8], from: &str, file: bool) -> bool {
+    let Some((_, domain)) = from.rsplit_once('@') else { return false };
+    !file && yoji_mime::sender_verified(head, domain) == Some(true)
 }
 
 /// Stores the key from an Autocrypt header in mail from `from`, unless the
@@ -416,4 +426,39 @@ pub async fn crypto_readiness(
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::may_learn;
+
+    fn head(results: &str) -> Vec<u8> {
+        format!("{results}From: alice@example.com\r\nSubject: hi\r\n\r\n").into_bytes()
+    }
+
+    #[test]
+    fn learns_from_verified_sender() {
+        let h = head("Authentication-Results: mx.example.net; dkim=pass header.i=@example.com\r\n");
+        assert!(may_learn(&h, "alice@example.com", false));
+    }
+
+    #[test]
+    fn unchecked_list_mail_teaches_nothing() {
+        let h = head("List-Id: <x.lists.example.net>\r\n");
+        assert!(!may_learn(&h, "alice@example.com", false));
+    }
+
+    #[test]
+    fn failed_or_foreign_checks_teach_nothing() {
+        let h = head("Authentication-Results: mx.example.net; dkim=fail header.i=@example.com\r\n");
+        assert!(!may_learn(&h, "alice@example.com", false));
+        let h = head("Authentication-Results: mx.example.net; dkim=pass header.i=@evil.example\r\n");
+        assert!(!may_learn(&h, "alice@example.com", false));
+    }
+
+    #[test]
+    fn files_teach_nothing() {
+        let h = head("Authentication-Results: mx.example.net; dkim=pass header.i=@example.com\r\n");
+        assert!(!may_learn(&h, "alice@example.com", true));
+    }
 }

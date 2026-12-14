@@ -66,9 +66,17 @@
       else wrong.push(part)
     }
     text = wrong.join(', ')
-    suggestions = []
+    dropSuggestions()
     bad = wrong.length > 0
     return bad ? t('「{0}」不是有效的邮箱地址', wrong.join(t('、')), wrong.length) : null
+  }
+
+  /** Forgets the suggestions, and any lookup still waiting or on its way,
+   *  so that a late answer cannot bring them back. */
+  function dropSuggestions() {
+    if (timer) clearTimeout(timer)
+    token++
+    suggestions = []
   }
 
   function query() {
@@ -76,13 +84,14 @@
     bad = false
     const q = text.trim()
     if (!q) {
-      suggestions = []
+      dropSuggestions()
       return
     }
     timer = setTimeout(async () => {
       const t = ++token
       const found = await api.contacts(q, 8).catch(() => [] as Contact[])
-      if (t !== token) return
+      // The text changed or the field lost focus while looking.
+      if (t !== token || text.trim() !== q || document.activeElement !== input) return
       suggestions = found.filter((c) => (c.members ? c.members.some((m) => !addrs.some((a) => same(a.addr, m.addr))) : !addrs.some((a) => same(a.addr, c.addr))))
       at = 0
     }, 80)
@@ -92,7 +101,7 @@
     // A group adds all of its members.
     for (const a of c.members ?? [{ name: c.name, addr: c.addr }]) add(a)
     text = ''
-    suggestions = []
+    dropSuggestions()
     input?.focus()
   }
 
@@ -105,7 +114,7 @@
       else if (e.key === 'ArrowUp') at = (at - 1 + n) % n
       else if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) pick(suggestions[at])
       else if (e.key === 'Escape') {
-        suggestions = []
+        dropSuggestions()
         // Escape here closes the list, not the composer.
         e.stopPropagation()
       } else return
@@ -129,7 +138,7 @@
   }
 
   function onblur() {
-    suggestions = []
+    dropSuggestions()
     if (text.trim()) commit()
   }
 

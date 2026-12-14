@@ -21,12 +21,6 @@ pub struct SenderNote {
     images: Option<String>,
 }
 
-impl SenderNote {
-    pub fn unverified(&self) -> bool {
-        self.unverified
-    }
-}
-
 /// Returns a message's header block, as stored or taken from the whole
 /// message.
 fn head(app: &App, message: MessageId) -> Vec<u8> {

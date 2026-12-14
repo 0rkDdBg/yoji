@@ -42,6 +42,8 @@ import { splitList, parseAddress, showAddr } from './addresses'
 import { DEFAULT_SORT, ORDERS, compareRows, isDefault, orderOf, parseSort, sortLabel, type Sort } from './sort'
 
 const PAGE = 300
+/** The most rows the list commands return in one call. */
+const MAX_PAGE = 1000
 
 /** Returns an error as the user should read it, in this page's language.
  *  Tauri rejects with the Rust message, and the mock with an Error. */
@@ -148,7 +150,9 @@ export interface ImageState {
 /** Composer handlers called when its commands run. */
 export interface ComposerApi {
   send(): void
-  close(): Promise<void>
+  /** Resolves to false, with the composer still open, when the draft could
+   *  not be saved. */
+  close(): Promise<boolean>
   save(): void
   attach(): void
   attachPaths(paths: string[]): void
@@ -444,6 +448,13 @@ class Mail {
   /** Sends to every frame, including off-screen ones. */
   frameAll: ((m: FrameMessage) => void) | null = null
   private loadedAll = false
+  /** Bumped by every reload and local change. A list response that started
+   *  under an older value is stale and dropped. */
+  private listGen = 0
+  /** List requests on their way. */
+  private listInFlight = 0
+  /** The page being loaded, shared by everyone who asks for more. */
+  private moreLoading: Promise<void> | null = null
   private viewToken = 0
   private threadToken = 0
   private prefetchToken = 0
@@ -678,7 +689,7 @@ class Mail {
       return this.openTarget(`yoji://msg/${id}`)
     }
     // Open the message the card is about. The draft is kept.
-    if (this.composer) await this.composer.close()
+    if (this.composer && !(await this.composer.close())) return
     const msg = /^yoji:\/\/msg\/(\d+)$/.exec(target)
     const inbox = /^yoji:\/\/inbox\/(\d+)$/.exec(target)
     this.overlay = this.overlay === 'setup' ? this.overlay : null
@@ -828,8 +839,10 @@ class Mail {
     const id = this.mailboxId
     if (id == null) return
     const want = Math.max(PAGE, this.rows.length)
-    const rows = await this.page(id, 0, want)
-    if (id !== this.mailboxId) return
+    const gen = ++this.listGen
+    const rows = await this.pages(id, want)
+    // A newer reload, a change made here or another folder made it stale.
+    if (gen !== this.listGen || id !== this.mailboxId) return
     const [before, from, keep] = [this.rows, this.cursor, this.current?.location_id]
     this.loadedAll = rows.length < want
     this.keepRead(rows, this.current, compareRows(this.sort))
@@ -902,13 +915,60 @@ class Mail {
     if (moved && !this.composing) this.open(row)
   }
 
-  private async more() {
+  /** Loads the next page of the folder. Calls made while a page is loading
+   *  share it, so the same page is never appended twice. */
+  private more(): Promise<void> {
+    this.moreLoading ??= this.loadMore().finally(() => (this.moreLoading = null))
+    return this.moreLoading
+  }
+
+  private async loadMore() {
     const id = this.mailboxId
     if (id == null || this.loadedAll || this.search) return
-    const page = await this.page(id, this.rows.length, PAGE)
-    if (id !== this.mailboxId) return
+    const [gen, offset] = [this.listGen, this.rows.length]
+    const page = await this.tracked(this.page(id, offset, PAGE))
+    // A reload or a change made here since then has its own rows.
+    if (gen !== this.listGen || id !== this.mailboxId || offset !== this.rows.length) return
     this.loadedAll = page.length < PAGE
     this.rows = [...this.rows, ...page]
+  }
+
+  /** Loads more rows when row `index` is near the end of those loaded. */
+  loadNear(index: number) {
+    if (this.rows.length && index > this.rows.length - 60) this.more()
+  }
+
+  /** Moves to the last message, loading the rest of the folder first. */
+  private async toLast() {
+    while (!this.loadedAll && !this.search) {
+      const had = this.rows.length
+      await this.more()
+      if (this.rows.length === had) break
+    }
+    this.moveCursor(this.rows.length - 1)
+  }
+
+  /** Returns the first `want` rows of a folder, in as many calls as the
+   *  list commands' limit needs. */
+  private async pages(id: number, want: number): Promise<ListRow[]> {
+    const rows: ListRow[] = []
+    while (rows.length < want) {
+      const n = Math.min(MAX_PAGE, want - rows.length)
+      const page = await this.tracked(this.page(id, rows.length, n))
+      rows.push(...page)
+      if (page.length < n) break
+    }
+    return rows
+  }
+
+  /** Counts a list request as on its way until it settles. */
+  private async tracked<T>(request: Promise<T>): Promise<T> {
+    this.listInFlight++
+    try {
+      return await request
+    } finally {
+      this.listInFlight--
+    }
   }
 
   /** Returns a page of a folder's list, by message or by conversation, in
@@ -1037,7 +1097,7 @@ class Mail {
     if (next === this.cursor) return
     this.step = next > this.cursor ? 1 : -1
     this.cursor = next
-    if (this.cursor > this.rows.length - 60) this.more()
+    this.loadNear(this.cursor)
     this.spanVisual()
     this.onCursor()
   }
@@ -2097,7 +2157,7 @@ class Mail {
     from: number | null = null,
     selection: string | null = null,
   ) {
-    if (this.composer) await this.composer.close()
+    if (this.composer && !(await this.composer.close())) return
     // New mail is from the open folder's account. In the unified inbox it is
     // from the first account (the composer can switch).
     const open = this.mailbox?.account_id
@@ -2163,7 +2223,7 @@ class Mail {
 
   /** Resumes a draft from the drafts folder, or a failed send. */
   async resume(load: () => Promise<DraftView>) {
-    if (this.composer) await this.composer.close()
+    if (this.composer && !(await this.composer.close())) return
     try {
       this.openComposer(await load())
     } catch (e) {
@@ -2352,6 +2412,10 @@ class Mail {
    *  toast, and undo skips it. */
   async act(action: Action, rows: ListRow[], quiet = false, dest?: number) {
     if (!rows.length) return
+    // A list response already on its way would undo the change on screen.
+    // It is dropped, and the list reloads once the change is made.
+    const superseded = this.listInFlight > 0
+    this.listGen++
     // A conversation's row stands for its messages. A star is added to the
     // newest one only, and removed from all of them.
     const ids = rows.flatMap((r) => (action === 'flag' || !r.members ? [r.location_id] : r.members))
@@ -2408,7 +2472,7 @@ class Mail {
     } catch (e) {
       this.toast(errorText(e), true)
     }
-    if (!quiet) this.scheduleReload()
+    if (!quiet || superseded) this.scheduleReload()
     this.scheduleCounts()
   }
 
@@ -2713,7 +2777,7 @@ class Mail {
         this.moveCursor(count > 1 ? count - 1 : 0)
         break
       case 'list.last':
-        this.moveCursor(this.rows.length - 1)
+        void this.toLast()
         break
       case 'list.page_down':
         this.moveCursor(this.cursor + page * count)

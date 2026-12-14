@@ -519,6 +519,15 @@ pub async fn unsend(app: State<'_, App>, id: DraftId) -> R<DraftView> {
 /// its send time fails, rather than waiting unnoticed.
 const ACCOUNT_GRACE: i64 = 10 * 60;
 
+/// Returns whether a scheduled message whose account is not running has
+/// waited long enough to fail. The wait counts from its send time, or from
+/// when the accounts were started if that is later, so that mail that came
+/// due while yoji was closed gets the same grace. `started` is 0 until the
+/// accounts have been started.
+fn gives_up(now: i64, send_at: i64, started: i64) -> bool {
+    started > 0 && now - send_at.max(started) > ACCOUNT_GRACE
+}
+
 /// Sends waiting and scheduled mail when its time comes. The loop wakes on
 /// [`App::schedule`] or when the next message is due. Mail that came due
 /// while yoji was closed is sent once its account is running.
@@ -532,7 +541,8 @@ pub fn spawn_scheduler(handle: tauri::AppHandle) {
                     if let Err(e) = dispatch(&handle, due.id, due.tz, true) {
                         eprintln!("scheduled send: {e}");
                     }
-                } else if now - due.send_at > ACCOUNT_GRACE && app.store(|s| s.claim_due(due.id, now)).unwrap_or(false)
+                } else if gives_up(now, due.send_at, app.accounts_started.load(std::sync::atomic::Ordering::Relaxed))
+                    && app.store(|s| s.claim_due(due.id, now)).unwrap_or(false)
                 {
                     let error = "到点时这个账号还没登录，没发出去".to_owned();
                     let _ = app.store(|s| s.send_failed(due.id, &error, false));
@@ -736,6 +746,20 @@ const RUNNABLE: &[&str] = &[
     "sh",
     "pkg",
     "dmg",
+    "terminal",
+    "tool",
+    "fileloc",
+    "inetloc",
+    "appref-ms",
+    "settingcontent-ms",
+    "library-ms",
+    "rdp",
+    "xll",
+    "msp",
+    "wsc",
+    "py",
+    "pyw",
+    "jnlp",
 ];
 
 /// Opens an attachment with the system's default app, from a copy in yoji's
@@ -832,6 +856,17 @@ pub async fn set_account_settings(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overdue_mail_waits_for_accounts() {
+        let started = 1_000_000;
+        assert!(!gives_up(started, 0, 0), "accounts not started yet");
+        assert!(!gives_up(started + 60, 0, started), "came due while closed");
+        assert!(gives_up(started + ACCOUNT_GRACE + 1, 0, started));
+        let later = started + 3600;
+        assert!(!gives_up(later + 60, later, started));
+        assert!(gives_up(later + ACCOUNT_GRACE + 1, later, started));
+    }
 
     #[test]
     fn parses_one_identity_per_line() {

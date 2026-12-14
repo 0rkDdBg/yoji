@@ -663,7 +663,7 @@ pub async fn message(
         i.can_answer = false;
     }
     let sender = crate::trust::note(&app, &detail);
-    let security = crate::crypto::note(&app, &detail, &head, opened, sender.unverified());
+    let security = crate::crypto::note(&app, &detail, &head, opened);
     let unsubscribe = unsubscribe();
     Ok(MessageView { detail, rendered: Some(rendered), error: None, unsubscribe, invite, receipt, sender, security })
 }

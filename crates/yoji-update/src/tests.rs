@@ -48,11 +48,17 @@ fn serve(listener: TcpListener, files: HashMap<String, Vec<u8>>) {
 /// Serves `archive` as version 0.2.0 with its manifest, signed by `key` over
 /// `signed`, and returns the manifest's URL.
 async fn release(key: &SecretKey, archive: Vec<u8>, signed: &[u8]) -> Url {
+    release_as(key, archive, signed, &archive_name("0.2.0", &platform())).await
+}
+
+/// Like [`release`], with `file` as the signed file name.
+async fn release_as(key: &SecretKey, archive: Vec<u8>, signed: &[u8], file: &str) -> Url {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
+    let trusted = format!("timestamp:1\tfile:{file}\thashed");
     let asset = Asset {
         url: base.join("yoji-0.2.0.tar.gz").unwrap().to_string(),
-        signature: base64::engine::general_purpose::STANDARD.encode(key.sign(signed, "file:yoji-0.2.0.tar.gz")),
+        signature: base64::engine::general_purpose::STANDARD.encode(key.sign(signed, &trusted)),
     };
     let manifest = Manifest {
         version: "v0.2.0".into(),
@@ -156,6 +162,12 @@ async fn replaces_program_and_rejects_forged() {
     let url = release(&SecretKey::generate().unwrap(), archive.clone(), &archive).await;
     let update = check(&url, &v("0.1.0")).await.unwrap().unwrap();
     assert_eq!(fetch(&update, &key.public_line(), |_, _| {}).await, Err(Error::Signature));
+    // A genuinely signed archive of another version or platform.
+    for file in [archive_name("0.1.5", &platform()), archive_name("0.2.0", "plan9-mips")] {
+        let url = release_as(&key, archive.clone(), &archive, &file).await;
+        let update = check(&url, &v("0.1.0")).await.unwrap().unwrap();
+        assert!(matches!(fetch(&update, &key.public_line(), |_, _| {}).await, Err(Error::Bad(_))), "{file}");
+    }
     assert_eq!(fs::read_to_string(&exe).unwrap(), "old");
 
     let url = release(&key, archive.clone(), &archive).await;

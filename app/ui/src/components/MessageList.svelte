@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { FLAGGED, SEEN } from '../lib/api'
   import { lang, t, tc } from '../lib/i18n'
   import { accountColor, accountTag, fileSize, mail } from '../lib/state.svelte'
@@ -21,6 +22,12 @@
   const start = $derived(Math.max(0, Math.floor(scrollTop / ROW) - 8))
   const end = $derived(Math.min(mail.rows.length, Math.ceil((scrollTop + height) / ROW) + 8))
   const visible = $derived(mail.rows.slice(start, end))
+
+  // Scrolling near the end of the loaded rows loads more.
+  $effect(() => {
+    const [last, loaded] = [end, mail.rows.length]
+    if (loaded) untrack(() => mail.loadNear(last))
+  })
 
   // The rows actually on screen, used for jumping.
   $effect(() => {

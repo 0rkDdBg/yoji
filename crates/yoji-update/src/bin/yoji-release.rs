@@ -118,7 +118,7 @@ fn add(a: Add) -> Result<(), String> {
         return Err(format!("{}: a platform is like darwin-aarch64 or windows-x86_64", a.platform));
     }
     fs::create_dir_all(&a.out).map_err(|e| format!("{}: {e}", a.out.display()))?;
-    let name = format!("yoji-{ver}-{}.tar.gz", a.platform);
+    let name = yoji_update::archive_name(&ver, &a.platform);
     let archive = pack(&a.build).map_err(|e| e.to_string())?;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let signature = key.sign(&archive, &format!("timestamp:{now}\tfile:{name}\thashed"));
@@ -156,7 +156,7 @@ fn check(dir: &Path, public: &str) -> Result<(), String> {
     let path = dir.join("latest.json");
     let text = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let manifest: Manifest = serde_json::from_slice(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-    version(&manifest.version).map_err(|e| e.to_string())?;
+    let ver = version(&manifest.version).map_err(|e| e.to_string())?.to_string();
     if manifest.platforms.is_empty() {
         return Err(format!("{}: no platforms", path.display()));
     }
@@ -164,7 +164,12 @@ fn check(dir: &Path, public: &str) -> Result<(), String> {
         let name = asset.url.rsplit('/').next().unwrap_or_default();
         let file = dir.join(name);
         let data = fs::read(&file).map_err(|e| format!("{platform}: {}: {e}", file.display()))?;
-        yoji_update::minisign::verify(&public, &data, &asset.signature).map_err(|e| format!("{platform}: {e}"))?;
+        let comment =
+            yoji_update::minisign::verify(&public, &data, &asset.signature).map_err(|e| format!("{platform}: {e}"))?;
+        let want = yoji_update::archive_name(&ver, platform);
+        if name != want || yoji_update::signed_file(&comment) != Some(want.as_str()) {
+            return Err(format!("{platform}: {name} is not signed as {want}"));
+        }
         eprintln!("{platform}: {name} ok ({} bytes)", data.len());
     }
     eprintln!(

@@ -276,21 +276,28 @@
     mail.chooseSendTime((when) => send(when))
   }
 
-  async function close() {
+  /** Saves the draft and closes. If the draft cannot be saved, the composer
+   *  stays open, so that nothing typed since the last save is lost. */
+  async function close(): Promise<boolean> {
     diagNote(`写信窗口关闭：开始（已关=${closed}）`)
-    if (closed) return
+    if (closed) return true
     closed = true
     if (saveTimer) clearTimeout(saveTimer)
     commitAll()
     if (empty()) {
       await api.discardDraft(d.id).catch(() => {})
       mail.closeComposer()
-      return
+      return true
     }
     await save(true)
     diagNote(`写信窗口关闭：保存完（${status}）`)
+    if (status === 'error') {
+      closed = false
+      return false
+    }
     mail.closeComposer()
-    if (status !== 'error') mail.toast(t('已存为草稿（草稿箱里，回车接着写）'))
+    mail.toast(t('已存为草稿（草稿箱里，回车接着写）'))
+    return true
   }
 
   /** Saves the draft now, also to the server, and says so. */
