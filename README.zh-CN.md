@@ -19,7 +19,9 @@ ditto -xk /tmp/yoji.zip /Applications && open /Applications/yoji.app
 
 Windows（x64）：下载 [yoji-windows-x64.exe](https://github.com/0rkDdBg/yoji/releases/latest/download/yoji-windows-x64.exe) 后直接运行。
 
-安装包没有代码签名。用终端安装，macOS 就不会拦截。Windows 第一次运行时会弹出提示，点“更多信息”，再点“仍要运行”。也可以[自行构建](#构建)。
+安装包没有代码签名。用终端安装，macOS 就不会拦截。Windows 第一次运行时会弹出提示，点“更多信息”，再点“仍要运行”。
+
+发布的文件都附有构建来源证明。要确认某个文件是由本仓库在 GitHub Actions 上构建的，可以安装 [GitHub CLI](https://cli.github.com)，然后运行 `gh attestation verify <文件> -R 0rkDdBg/yoji`。也可以[自行构建](#构建)。
 
 ## 构建
 

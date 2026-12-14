@@ -66,6 +66,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -100,6 +102,11 @@ jobs:
             windows-x86_64 unpacked/windows-x86_64/yoji.exe
           rm "$key"
           target/release/yoji-release check dist "$YOJI_UPDATE_PUBKEY"
+      # Private repositories get attestations only on GitHub Enterprise Cloud.
+      - uses: actions/attest@v4
+        if: ${{ !github.event.repository.private }}
+        with:
+          subject-path: dist/*
       - uses: softprops/action-gh-release@v3
         with:
           files: dist/*

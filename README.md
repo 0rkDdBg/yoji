@@ -19,7 +19,9 @@ ditto -xk /tmp/yoji.zip /Applications && open /Applications/yoji.app
 
 Windows (x64): download [yoji-windows-x64.exe](https://github.com/0rkDdBg/yoji/releases/latest/download/yoji-windows-x64.exe) and run it.
 
-The builds are not code-signed. Installing from Terminal keeps macOS from blocking the app. On Windows, choose "More info", then "Run anyway" the first time. You can also [build it yourself](#build).
+The builds are not code-signed. Installing from Terminal keeps macOS from blocking the app. On Windows, choose "More info", then "Run anyway" the first time.
+
+Release files have build provenance attestations. To check that a file was built from this repository by GitHub Actions, install the [GitHub CLI](https://cli.github.com) and run `gh attestation verify <file> -R 0rkDdBg/yoji`. You can also [build it yourself](#build).
 
 ## Build
 
